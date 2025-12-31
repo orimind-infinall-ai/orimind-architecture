@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Platform Architecture – Deployment & Runtime Flow</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.6;
+      margin: 40px;
+      color: #222;
+      background-color: #ffffff;
+    }
+
+    h1, h2, h3 {
+      color: #1a1a1a;
+    }
+
+    h1 {
+      border-bottom: 3px solid #444;
+      padding-bottom: 10px;
+    }
+
+    h2 {
+      margin-top: 40px;
+      border-left: 5px solid #007acc;
+      padding-left: 12px;
+    }
+
+    h3 {
+      margin-top: 25px;
+      color: #007acc;
+    }
+
+    p {
+      margin: 10px 0;
+    }
+
+    ul {
+      margin-left: 20px;
+    }
+
+    li {
+      margin: 6px 0;
+    }
+
+    .box {
+      background: #f8f9fa;
+      border: 1px solid #ddd;
+      padding: 15px;
+      border-radius: 6px;
+      margin: 15px 0;
+    }
+
+    .flow {
+      background: #eef6ff;
+      border-left: 5px solid #007acc;
+      padding: 12px;
+      margin: 15px 0;
+      font-family: monospace;
+    }
+
+    .highlight {
+      font-weight: bold;
+    }
+
+    footer {
+      margin-top: 60px;
+      padding-top: 20px;
+      border-top: 1px solid #ccc;
+      font-size: 14px;
+      color: #666;
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>Platform Architecture – Deployment & Runtime Flow</h1>
+
+<p>
+This document describes the <strong>end-to-end workflow</strong> of how a user-generated
+application is created, deployed, and served using the platform.
+</p>
+
+<p>
+The platform is fully automated, serverless, and runs entirely on the platform’s
+AWS infrastructure. Users never interact directly with AWS or GitHub.
+</p>
+
+<hr />
+
+<h2>① User Interaction (User → Frontend UI)</h2>
+
+<div class="box">
+  <p><span class="highlight">Description:</span>  
+  Users interact only with the platform’s web interface.</p>
+
+  <p><span class="highlight">Actions:</span></p>
+  <ul>
+    <li>User creates a project</li>
+    <li>User requests a website or application</li>
+  </ul>
+
+  <p><span class="highlight">Key Points:</span></p>
+  <ul>
+    <li>No direct AWS access</li>
+    <li>No direct GitHub access</li>
+    <li>All actions go through the platform UI</li>
+  </ul>
+</div>
+
+<h2>② Platform API Call (Frontend UI → Backend API)</h2>
+
+<div class="box">
+  <p><span class="highlight">Description:</span>  
+  Frontend sends requests to the platform backend.</p>
+
+  <ul>
+    <li>Create project request</li>
+    <li>Feature selection (website, chatbot, etc.)</li>
+    <li>Start code generation workflow</li>
+  </ul>
+</div>
+
+<h2>③ Platform Backend Logic (Control Plane)</h2>
+
+<div class="box">
+  <p><span class="highlight">Responsibilities:</span></p>
+  <ul>
+    <li>Validate user identity and permissions</li>
+    <li>Create project records</li>
+    <li>Generate internal project identifiers</li>
+  </ul>
+
+  <p><span class="highlight">Data Operations:</span></p>
+  <ul>
+    <li>Store metadata in DynamoDB</li>
+    <li>Store secrets in AWS Secrets Manager</li>
+  </ul>
+
+  <p>This layer is the <strong>control brain</strong> of the platform.</p>
+</div>
+
+<h2>④ GitHub Repository Creation (Backend → GitHub)</h2>
+
+<div class="box">
+  <ul>
+    <li>Create GitHub repository via API</li>
+    <li>Inject secrets into GitHub repository secrets</li>
+    <li>Push generated source code</li>
+    <li>Push CI/CD workflow files</li>
+  </ul>
+</div>
+
+<h2>⑤ CI/CD Trigger (GitHub → GitHub Actions)</h2>
+
+<div class="box">
+  <p>CI/CD is triggered automatically on:</p>
+  <ul>
+    <li>Push to main branch</li>
+  </ul>
+
+  <p>No manual deployments are allowed.</p>
+</div>
+
+<h2>⑥ Secure AWS Access (CI/CD → IAM)</h2>
+
+<div class="box">
+  <ul>
+    <li>GitHub Actions assumes IAM role via OIDC</li>
+    <li>No AWS access keys</li>
+    <li>Temporary credentials only</li>
+  </ul>
+</div>
+
+<h2>⑦ Infrastructure Provisioning (IAM → CloudFormation)</h2>
+
+<div class="box">
+  <p><span class="highlight">Resources Created:</span></p>
+  <ul>
+    <li>API Gateway</li>
+    <li>AWS Lambda</li>
+    <li>DynamoDB</li>
+    <li>AWS Amplify</li>
+  </ul>
+
+  <p>Infrastructure is repeatable, auditable, and guarded.</p>
+</div>
+
+<h2>⑧ Frontend Deployment (CI/CD → Amplify)</h2>
+
+<div class="box">
+  <ul>
+    <li>Hosted on Amplify</li>
+    <li>Delivered through CloudFront</li>
+    <li>HTTPS enabled by default</li>
+  </ul>
+</div>
+
+<h2>⑨ Backend Deployment (CloudFormation → API Gateway & Lambda)</h2>
+
+<div class="box">
+  <ul>
+    <li>API Gateway exposes endpoints</li>
+    <li>Lambda executes backend logic</li>
+    <li>DynamoDB stores application data</li>
+  </ul>
+</div>
+
+<h2>⑩ Public Access (Route 53 → CloudFront → Amplify)</h2>
+
+<div class="flow">
+  https://project123.yourapp.com
+</div>
+
+<div class="box">
+  <ul>
+    <li>Route 53 resolves DNS</li>
+    <li>CloudFront serves content</li>
+    <li>Amplify delivers frontend assets</li>
+  </ul>
+</div>
+
+<h2>⑪ Deployment Callback (CI/CD → Platform Backend)</h2>
+
+<div class="box">
+  <ul>
+    <li>Deployment success or failure</li>
+    <li>Frontend URL</li>
+    <li>Backend API URL</li>
+  </ul>
+</div>
+
+<h2>⑫ Status Persistence (Backend → DynamoDB)</h2>
+
+<div class="box">
+  <ul>
+    <li>Deployment status (Live / Failed / In Progress)</li>
+    <li>URLs</li>
+    <li>Timestamps</li>
+  </ul>
+</div>
+
+<h2>Architectural Guarantees</h2>
+
+<ul>
+  <li>Users never access AWS or GitHub</li>
+  <li>Infrastructure is fully automated</li>
+  <li>Secrets are never exposed</li>
+  <li>Each project is isolated</li>
+  <li>System scales horizontally</li>
+</ul>
+
+<footer>
+  <p><strong>Infinall.ai Platform Architecture</strong></p>
+</footer>
+
+</body>
+</html>
